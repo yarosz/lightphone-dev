@@ -71,6 +71,8 @@ Rex can't tell which client sent the last message. `rex client list` shows every
 2. More than one line: ask once per session where they are, offering only those devices, and reuse
    the answer until they say they've moved. Reachable is not the same as present: a Mac's Rex app stays
    connected while its owner is away, so the ping only narrows the list.
+   A device the person never reads on (an always-on build box) goes in `~/.config/lp3-mock/never`, one
+   name per line; `where` leaves it out, and it gets files only when they name it.
 3. For a phone or another machine, `scripts/deliver.sh devices` lists Taildrop targets. Send to the
    device's own Tailscale entry, not the Rex app's node: the Rex iOS app joins the tailnet as a
    separate device, and files sent there don't reach the Files app. If it isn't clear which entry is

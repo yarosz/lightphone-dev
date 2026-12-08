@@ -3,6 +3,8 @@
 #   deliver.sh clients                 the Rex clients connected now: platform, label, Tailscale node
 #   deliver.sh where                   those clients whose device answers a Tailscale ping now; one line
 #                                      means the person is there, more than one means ask
+#   Devices listed in ~/.config/lp3-mock/never (one Tailscale or Rex name per line: an always-on
+#   machine nobody reads on) are left out of `where`; send to them only when asked by name.
 #   deliver.sh devices                 this tailnet's devices that can take a Taildrop
 #   deliver.sh taildrop <device> F...  send files to a Tailscale device (they land in its Files app)
 #   deliver.sh open F...               open files on this Mac's own screen
@@ -30,6 +32,7 @@ for c in json.load(sys.stdin)["clients"]:
     if i.get("kind") == "app":
         print(i.get("platform", "?"), i.get("label", "-"), p.get("node") or "-")' |
     while read -r platform label node; do
+      if grep -qxF -e "$node" -e "$label" "$HOME/.config/lp3-mock/never" 2>/dev/null; then continue; fi
       if [ "$node" = "-" ]; then echo "$platform $label this-machine"
       elif ts ping -c 1 --timeout 3s "$node" >/dev/null 2>&1; then echo "$platform $label $node"
       fi
