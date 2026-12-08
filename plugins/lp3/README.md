@@ -27,6 +27,7 @@ Claude Code's auto mode blocks that as external code.
 |---|---|
 | `lp3-device` | Any adb step on an LP3 or LightOS emulator. Finds the device by model or AVD name, checks the phone is awake, unlocked and showing your Tool before every input, saves and restores settings, and takes turns when sessions share a phone. |
 | `lp3-new-tool` | Starting a Tool, copying a sibling's setup, or bumping light-sdk. `check-tool.sh` checks the submodule tag, targetSdk, `serverPackage` and script permissions in the committed HEAD. |
+| `lp3-mock-flow` | Showing screens before they're built: mocks in the device font mixed with real screencaps, a captioned storyboard and GIF from `mockflow.py`, sent to the person's phone over Tailscale or opened on the Mac with `deliver.sh`. Warns when a bottom-bar label won't fit. |
 | `lp3-measure` | Performance numbers on the LP3: build checks, harness rules, the splash trap, and `p90.py` for nearest-rank percentiles. |
 | `lp3-release` | Cutting a release, the Tool Library submission (human-approved), and posts. |
 | `lp3-prepublish` | Before a Tool repo, branch, export or device-CI evidence goes public. `prepublish-scan.sh` scans the tree and every commit. |
