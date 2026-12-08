@@ -53,6 +53,7 @@ Don't have it fetch and run them from GitHub URLs: Claude Code's auto mode block
 - `lp3-device`: any adb step on an LP3 or LightOS emulator. Finds the device, guards every input, saves
   and restores settings, and takes turns on a shared phone.
 - `lp3-new-tool`: start a Tool or bump light-sdk, with `check-tool.sh` for the committed setup.
+- `lp3-mock-flow`: mock screens and show a flow as a storyboard and GIF, sent to your phone or Mac.
 - `lp3-measure`: performance numbers on the phone, with nearest-rank percentiles from `p90.py`.
 - `lp3-release`: cut a release and submit it to the Tool Library, with the human approving.
 - `lp3-prepublish`: scan and review a Tool repo, branch or CI evidence before it goes public. Invoked by
