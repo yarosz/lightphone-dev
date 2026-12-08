@@ -65,10 +65,12 @@ Sizes are calibrated to a 1080x1240 LP3 screencap.
 Rex can't tell which client sent the last message. `rex client list` shows every connected client
 (Mac apps, the iOS app) but has no "last input" field, so ask instead of guessing.
 
-1. `scripts/deliver.sh clients` lists the Rex apps connected now. If the only one is this Mac's own
-   app, or the session isn't in Rex, the person is at this Mac: `scripts/deliver.sh open <files>`.
-2. Otherwise ask once per session where they are, with the clients as options (for example "iPhone",
-   "the other Mac", "this Mac"), and reuse the answer until they say they've moved.
+1. `scripts/deliver.sh where` lists the connected Rex apps whose device answers a Tailscale ping now
+   (this Mac's own app always counts). One line: the person is there; send without asking (`open` for
+   this Mac). No Rex at all: they're at this Mac.
+2. More than one line: ask once per session where they are, offering only those devices, and reuse
+   the answer until they say they've moved. Reachable is not the same as present: a Mac's Rex app stays
+   connected while its owner is away, so the ping only narrows the list.
 3. For a phone or another machine, `scripts/deliver.sh devices` lists Taildrop targets. Send to the
    device's own Tailscale entry, not the Rex app's node: the Rex iOS app joins the tailnet as a
    separate device, and files sent there don't reach the Files app. If it isn't clear which entry is
