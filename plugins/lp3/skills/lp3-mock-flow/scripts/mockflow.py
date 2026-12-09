@@ -4,6 +4,9 @@
   python3 mockflow.py spec.json            writes <out>/<name>-storyboard.png, <name>.gif, frame PNGs
   python3 mockflow.py spec.json --check    prints each frame's text widths against the screen
 
+With "layout": "flow" the storyboard is a flowchart: each frame sits at its "at": [column, row] and
+"edges" draw labelled arrows between frame "id"s, for branches, loops and two-phone interactions.
+
 The spec is JSON (see ../SKILL.md, "Spec"). Needs Pillow. Text is drawn in the device font
 (--font, or spec "font"; pull it once with `adb -s <serial> pull /system/fonts/Roboto-Regular.ttf`).
 Sizes are calibrated to a 1080x1240 LightOS screencap; mocks are approximations, never evidence.
@@ -147,6 +150,80 @@ def captioned(im, text, font):
     return c
 
 
+FW, FH = 540, 700          # a frame on the sheet, caption included
+GX, GY = 260, 170          # gaps between columns and rows, room for arrows and their labels
+EDGE = (120, 190, 255)
+
+
+def _arrow(d, pts, label, f):
+    d.line(pts, fill=EDGE, width=6, joint="curve")
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    if x0 == x1:
+        s = 1 if y1 > y0 else -1
+        head = [(x1, y1), (x1 - 16, y1 - 26 * s), (x1 + 16, y1 - 26 * s)]
+    else:
+        s = 1 if x1 > x0 else -1
+        head = [(x1, y1), (x1 - 26 * s, y1 - 16), (x1 - 26 * s, y1 + 16)]
+    d.polygon(head, fill=EDGE)
+    if label:
+        # The label sits on the arrow's longest segment, on a dark plate so it reads over the line.
+        segs = list(zip(pts, pts[1:]))
+        (a, b) = max(segs, key=lambda sg: abs(sg[0][0] - sg[1][0]) + abs(sg[0][1] - sg[1][1]))
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        words, lines, cur = label.split(), [], ""
+        for w in words:
+            nxt = (cur + " " + w).strip()
+            if d.textlength(nxt, font=f) <= GX - 30 or not cur:
+                cur = nxt
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+        lh = f.size + 6
+        tw = max(d.textlength(l, font=f) for l in lines)
+        top = my - lh * len(lines) / 2
+        d.rectangle((mx - tw / 2 - 10, top - 6, mx + tw / 2 + 10, top + lh * len(lines) + 2), fill=(25, 25, 25))
+        for i, l in enumerate(lines):
+            d.text((mx, top + i * lh + lh / 2), l, font=f, fill=EDGE, anchor="mm")
+
+
+def flowchart(spec, frames, font):
+    """The frames as a flowchart: spec frames' "at" places them, spec "edges" join them."""
+    at, ids = {}, {}
+    for i, fr in enumerate(spec["frames"]):
+        at[i] = tuple(fr.get("at", (i, 0)))
+        ids[fr.get("id", str(i + 1))] = i
+    cols = max(c for c, _ in at.values()) + 1
+    rows = max(r for _, r in at.values()) + 1
+    sheet = Image.new("RGB", (cols * (FW + GX) - GX + 80, rows * (FH + GY) - GY + 80), (40, 40, 40))
+    box = {}
+    for i, f in enumerate(frames):
+        c, r = at[i]
+        x, y = 40 + c * (FW + GX), 40 + r * (FH + GY)
+        sheet.paste(f.resize((FW, FH)), (x, y))
+        box[i] = (x, y, x + FW, y + FH)
+    d = ImageDraw.Draw(sheet)
+    f = load_font(font, 30)
+    for e in spec.get("edges", []):
+        a, b = box[ids[str(e["from"])]], box[ids[str(e["to"])]]
+        if a[1] == b[1]:                      # same row: straight across, at the screen's middle
+            y = a[1] + FH * 0.42
+            pts = [(a[2], y), (b[0], y)] if b[0] > a[0] else [(a[0], y), (b[2], y)]
+        elif a[0] == b[0]:                    # same column: straight down or up
+            x = (a[0] + a[2]) / 2
+            pts = [(x, a[3]), (x, b[1])] if b[1] > a[1] else [(x, a[1]), (x, b[3])]
+        else:                                 # elsewhere: down into the gap, across, then down
+            x0, x1 = (a[0] + a[2]) / 2, (b[0] + b[2]) / 2
+            if b[1] > a[1]:
+                mid = b[1] - GY / 2
+                pts = [(x0, a[3]), (x0, mid), (x1, mid), (x1, b[1])]
+            else:
+                mid = a[1] - GY / 2
+                pts = [(x0, a[1]), (x0, mid), (x1, mid), (x1, b[3])]
+        _arrow(d, pts, e.get("label", ""), f)
+    return sheet
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     check = "--check" in sys.argv
@@ -175,6 +252,11 @@ def main():
     small = [f.resize((540, 700)) for f in frames]
     small[0].save(os.path.join(out, f"{name}.gif"), save_all=True, append_images=small[1:],
                   duration=int(spec.get("seconds", 3.2) * 1000), loop=0)
+    if spec.get("layout") == "flow":
+        flowchart(spec, frames, font).save(os.path.join(out, f"{name}-storyboard.png"))
+        print(os.path.join(out, f"{name}-storyboard.png"))
+        print(os.path.join(out, f"{name}.gif"))
+        return
     per_row = spec.get("per_row", len(small))
     rows = (len(small) + per_row - 1) // per_row
     sheet = Image.new("RGB", (per_row * 560 + 20, rows * 720 + 20), (40, 40, 40))

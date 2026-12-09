@@ -60,6 +60,33 @@ Item kinds follow LightOS conventions: a `row` is white and tappable (`"lightene
 `line` is a lightened status or note (`"white": true` for a heading), bottom-bar actions are capitals.
 Sizes are calibrated to a 1080x1240 LP3 screencap.
 
+### Flowchart layout, for flows that branch
+
+A row of frames reads as one straight path. When the flow branches (YES and NO lead to different
+screens), loops back, or crosses between two phones (one player asks, the other answers), use the
+flowchart layout instead: `"layout": "flow"`, an `id` and `"at": [column, row]` on each frame, and
+`edges` naming the action that leads from one frame to the next. Give each phone its own row, and say
+which phone in the captions. Keep the default layout for a straight path: arrows add nothing there.
+
+```json
+{
+  "name": "swap", "layout": "flow",
+  "frames": [
+    {"id": "ask",  "at": [0, 0], "mock": {...}, "caption": "Your phone: asked once."},
+    {"id": "wait", "at": [1, 0], "mock": {...}, "caption": "Waiting for them."},
+    {"id": "them", "at": [0, 1], "mock": {...}, "caption": "Their phone: the question."}
+  ],
+  "edges": [
+    {"from": "ask", "to": "wait", "label": "YES"},
+    {"from": "ask", "to": "them", "label": "sent to the other phone"}
+  ]
+}
+```
+
+Arrows run straight between neighbours in a row or a column, and bend through the gap otherwise.
+Keep labels to the words on the button or the event ("YES", "back arrow", "they said yes"). The GIF
+still plays the frames in spec order.
+
 ## Deliver
 
 Rex can't tell which client sent the last message. `rex client list` shows every connected client
