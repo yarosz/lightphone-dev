@@ -60,6 +60,13 @@ Item kinds follow LightOS conventions: a `row` is white and tappable (`"lightene
 `line` is a lightened status or note (`"white": true` for a heading), bottom-bar actions are capitals.
 Sizes are calibrated to a 1080x1240 LP3 screencap.
 
+**Show where the finger lands.** A frame's `"tap"` draws Android's "Show taps" dot on what the person
+touches next: the text of a row, line or bar label on that frame (`"tap": "Find an opponent"`,
+`"tap": "YES"`), `"back"` for the back arrow, or `[x, y]`. The GIF holds the screen as read, then shows
+the dot for `"tap_seconds"` (default 0.9) before the next frame; the storyboard and frame PNG show the
+dot. A text that matches nothing on the frame is a `WARN`. Put a tap on every frame that leads to the
+next one by a touch, so the flow reads without the captions.
+
 ### Flowchart layout, for flows that branch
 
 A row of frames reads as one straight path. When the flow branches (YES and NO lead to different

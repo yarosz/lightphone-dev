@@ -46,6 +46,7 @@ class Screen:
         self.bar_f = load_font(font, 50, "Medium")
         self.y = 150
         self.overflow = []
+        self.spots = {}  # text -> (x, y) of where a finger would touch it, for "tap"
         if back:
             self.d.line([(82, 35), (55, 60), (82, 85)], fill=WHITE, width=7, joint="curve")
         if title:
@@ -63,6 +64,8 @@ class Screen:
         return lines + [cur]
 
     def para(self, text, colour, font, gap, lh):
+        first = self.wrap(text, font)[0]
+        self.spots.setdefault(text, (MARGIN + min(self.d.textlength(first, font=font) / 2, 260), self.y + lh / 2 - 4))
         for ln in self.wrap(text, font):
             self.d.text((MARGIN, self.y), ln, font=font, fill=colour)
             self.y += lh
@@ -94,6 +97,7 @@ class Screen:
             x -= width
         elif align == "center":
             x = (W - width) / 2
+        self.spots.setdefault(text, (x + width / 2, 1160))
         for c in text:
             self.d.text((x, 1135), c, font=self.bar_f, fill=WHITE)
             x += self.d.textlength(c, font=self.bar_f) + track
@@ -118,7 +122,25 @@ def mock(spec, font):
     s.bar(spec.get("bar"))
     if s.y > 1090:
         s.overflow.append("page text runs into the bottom bar")
-    return s.im, s.overflow
+    return s.im, s.overflow, s.spots
+
+
+def touched(im, tap, spots):
+    """The frame with Android's "Show taps" dot where the finger lands: [x, y], or the text of a row,
+    line or bar label on the frame (the first one drawn with that text)."""
+    if tap == "back":
+        tap = [68, 60]
+    if isinstance(tap, str):
+        if tap not in spots:
+            return None
+        x, y = spots[tap]
+    else:
+        x, y = tap
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    r = 52
+    d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 120), outline=(255, 255, 255, 220), width=4)
+    return Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
 
 
 def edited(path, edits, font):
@@ -236,13 +258,21 @@ def main():
     out = os.path.join(base, spec.get("out", "."))
     name = spec.get("name", "flow")
     os.makedirs(out, exist_ok=True)
-    frames, problems = [], []
+    frames, problems, clean = [], [], {}
     for i, fr in enumerate(spec["frames"], 1):
+        spots = {}
         if "screenshot" in fr:
             im = edited(os.path.join(base, os.path.expanduser(fr["screenshot"])), fr.get("edits"), font)
         else:
-            im, over = mock(fr["mock"], font)
+            im, over, spots = mock(fr["mock"], font)
             problems += [f"frame {i}: {p}" for p in over]
+        if fr.get("tap") is not None:
+            dotted = touched(im, fr["tap"], spots)
+            if dotted is None:
+                problems.append(f"frame {i}: tap {fr['tap']!r} matches no row, line or bar label")
+            else:
+                clean[len(frames)] = captioned(im, fr.get("caption", ""), font)
+                im = dotted
         im.save(os.path.join(out, f"{name}-{i:02d}.png"))
         frames.append(captioned(im, fr.get("caption", ""), font))
     for p in problems:
@@ -250,8 +280,16 @@ def main():
     if check:
         return
     small = [f.resize((540, 700)) for f in frames]
-    small[0].save(os.path.join(out, f"{name}.gif"), save_all=True, append_images=small[1:],
-                  duration=int(spec.get("seconds", 3.2) * 1000), loop=0)
+    hold, tap_ms = int(spec.get("seconds", 3.2) * 1000), int(spec.get("tap_seconds", 0.9) * 1000)
+    gif, durations = [], []
+    for i, f in enumerate(small):
+        if i in clean:  # the screen as read, then the touch
+            gif += [clean[i].resize((540, 700)), f]
+            durations += [max(hold - tap_ms, 500), tap_ms]
+        else:
+            gif.append(f)
+            durations.append(hold)
+    gif[0].save(os.path.join(out, f"{name}.gif"), save_all=True, append_images=gif[1:], duration=durations, loop=0)
     if spec.get("layout") == "flow":
         flowchart(spec, frames, font).save(os.path.join(out, f"{name}-storyboard.png"))
         print(os.path.join(out, f"{name}-storyboard.png"))
